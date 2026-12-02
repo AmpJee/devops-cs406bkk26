@@ -1,7 +1,7 @@
 pipeline {
     agent any
     tools {
-        go 'go 1.27.3'
+        go '1.27.3'
     }
     triggers {
         pollSCM('H/2 * * * *')
