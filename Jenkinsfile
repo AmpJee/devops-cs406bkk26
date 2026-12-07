@@ -19,7 +19,7 @@ pipeline {
         }
         stage('Build') {
             steps {
-                sh 'go build -o main.go'
+                sh 'go build -o myapp .'
             }
         }
         stage('Deploy') {
