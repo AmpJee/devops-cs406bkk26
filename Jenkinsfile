@@ -27,11 +27,17 @@ pipeline {
                 withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
                                                    keyFileVariable: 'SSH_KEY',
                                                    usernameVariable: 'SSH_USER')]) {
-                sh '''
-                  ls -la
-                  scp -i "$SSH_KEY" -o StrictHostKeyChecking=no myapp laborant@target:/tmp/myapp
-                  ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no laborant@target 'pkill -x myapp || true; chmod +x /tmp/myapp; nohup /tmp/myapp > /tmp/myapp.log 2>&1 < /dev/null &'
-                '''
+                    sh '''
+                      scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes myapp myapp.service laborant@target:/tmp/
+                      ssh -i "$SSH_KEY" -o StrictHostKeyChecking=yes laborant@target '
+                        pkill -x myapp || true
+                        sudo install -m 755 /tmp/myapp /usr/local/bin/myapp
+                        sudo cp /tmp/myapp.service /etc/systemd/system/myapp.service
+                        sudo systemctl daemon-reload
+                        sudo systemctl enable myapp
+                        sudo systemctl restart myapp
+                      '
+                    '''
                 }
             }
         }
