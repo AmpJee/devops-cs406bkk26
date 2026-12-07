@@ -24,15 +24,17 @@ pipeline {
         }
         stage('Deploy') {
             steps {
-                withCredentials([sshUserPrivateKey(
-                    credentialsId: 'target-ssh',
-                    keyFileVariable: 'SSH_KEY',
-                    usernameVariable: 'SSH_USER'
-                )]) {
-                    sh 'scp -i $SSH_KEY main $SSH_USER@target:~'
+                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
+                                                   keyFileVariable: 'SSH_KEY',
+                                                   usernameVariable: 'SSH_USER')]) {
+                sh '''
+                    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no app "$SSH_USER@target:~/app"
+            
+                    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@target" \
+                      'pkill -f "./app" || true; chmod +x ~/app; nohup ~/app > ~/app.log 2>&1 < /dev/null &'
+                '''
                 }
             }
         }
-
     }
 }
