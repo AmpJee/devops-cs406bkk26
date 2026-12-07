@@ -1,0 +1,10 @@
+[Unit]
+Description=myapp
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/myapp
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
