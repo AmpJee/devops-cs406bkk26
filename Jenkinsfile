@@ -28,10 +28,9 @@ pipeline {
                                                    keyFileVariable: 'SSH_KEY',
                                                    usernameVariable: 'SSH_USER')]) {
                 sh '''
-                    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no app "$SSH_USER@target:~/app"
-            
-                    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@target" \
-                      'pkill -f "./app" || true; chmod +x ~/app; nohup ~/app > ~/app.log 2>&1 < /dev/null &'
+                  ls -la
+                  scp -i "$SSH_KEY" -o StrictHostKeyChecking=no myapp laborant@target:/tmp/myapp
+                  ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no laborant@target 'pkill -x myapp || true; chmod +x /tmp/myapp; nohup /tmp/myapp > /tmp/myapp.log 2>&1 < /dev/null &'
                 '''
                 }
             }
