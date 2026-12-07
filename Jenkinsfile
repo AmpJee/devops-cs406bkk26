@@ -28,15 +28,15 @@ pipeline {
                                                    keyFileVariable: 'SSH_KEY',
                                                    usernameVariable: 'SSH_USER')]) {
                     sh '''
-                      scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes myapp myapp.service laborant@target:/tmp/
+                      scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes myapp myapp.service laborant@target:~/
                       ssh -i "$SSH_KEY" -o StrictHostKeyChecking=yes laborant@target '
-                        pkill -x myapp || true
-                        sudo install -m 755 /tmp/myapp /usr/local/bin/myapp
-                        sudo cp /tmp/myapp.service /etc/systemd/system/myapp.service
-                        sudo systemctl daemon-reload
-                        sudo systemctl enable myapp
-                        sudo systemctl restart myapp
-                      '
+                          pkill -x myapp || true
+                          sudo install -m 755 ~/myapp /usr/local/bin/myapp
+                          sudo cp ~/myapp.service /etc/systemd/system/myapp.service
+                          sudo systemctl daemon-reload
+                          sudo systemctl enable myapp
+                          sudo systemctl restart myapp
+                          '
                     '''
                 }
             }
