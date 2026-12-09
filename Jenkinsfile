@@ -20,36 +20,38 @@ pipeline {
                 sh 'go test ./...'
             }
         }
-        stage('Build') {
+        stage('Docker Build') {
             steps {
-                sh 'CGO_ENABLED=0 go build -o main .'
+                sh 'docker build -t "$IMAGE" .'
             }
         }
-        stage('Docker Image Build and Push') {
+        stage('Docker Push') {
             steps {
-                sh '''
-                  echo "$DOCKER_REGISTRY_CREDENTIALS_PSW" | docker login registry.iximiuz.com \
-                      -u "$DOCKER_REGISTRY_CREDENTIALS_USR" --password-stdin
-                  docker build . --tag registry.iximiuz.com/myapp
-                  docker push registry.iximiuz.com/myapp
-                '''
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                                                  usernameVariable: 'HUB_USER',
+                                                  passwordVariable: 'HUB_TOKEN')]) {
+                    sh '''
+                        set +x
+                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+                        docker push "$IMAGE"
+                        docker logout
+                    '''
+                }
             }
         }
-        stage('Docker Deployment') {
+        stage('Deploy to docker VM') {
             steps {
-                withCredentials([sshUserPrivateKey(credentialsId: 'docker-ssh-credentials',
+                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
                                                    keyFileVariable: 'SSH_KEY',
                                                    usernameVariable: 'SSH_USER')]) {
                     sh '''
-                      ssh -i "$SSH_KEY" \
-                          -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-                          "$SSH_USER@docker" "
-                        set -e
-                        echo $DOCKER_REGISTRY_CREDENTIALS_PSW | docker login registry.iximiuz.com -u $DOCKER_REGISTRY_CREDENTIALS_USR --password-stdin
-                        docker pull registry.iximiuz.com/myapp
-                        docker rm -f myapp 2>/dev/null || true
-                        docker run --publish 4444:4444 -d --name myapp registry.iximiuz.com/myapp
-                      "
+                        ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+                            -i "$SSH_KEY" "$SSH_USER@docker" "
+                          set -e
+                          docker pull $IMAGE
+                          docker rm -f cs406-app myapp 2>/dev/null || true
+                          docker run -d --name cs406-app --restart unless-stopped -p 4444:4444 $IMAGE
+                        "
                     '''
                 }
             }
