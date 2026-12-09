@@ -7,7 +7,7 @@ pipeline {
         pollSCM('H/2 * * * *')
     }
     environment {
-        DOCKER_REGISTRY_CREDENTIALS = credentials('docker-registry-credentials')
+        IMAGE = "docker.io/ampjee/cs406-app:${env.BUILD_NUMBER}"
     }
     stages {
         stage('Checkout') {
