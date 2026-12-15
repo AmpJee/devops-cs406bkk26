@@ -27,16 +27,7 @@ pipeline {
         }
         stage('Docker Push') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub',
-                                                  usernameVariable: 'HUB_USER',
-                                                  passwordVariable: 'HUB_TOKEN')]) {
-                    sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        docker push "$IMAGE"
-                        docker logout
-                    '''
-                }
+                sh 'docker push "$IMAGE"'
             }
         }
         stage('Deploy to Kubernetes') {
@@ -56,7 +47,6 @@ pipeline {
                     '''
                 }
             }
-        }
         }
     }
 }
