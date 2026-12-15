@@ -6,9 +6,6 @@ pipeline {
     triggers {
         pollSCM('H/2 * * * *')
     }
-    // environment {
-    //     IMAGE = "docker.io/ampjee/cs406-app:${env.BUILD_NUMBER}"
-    // }
     environment {
         IMAGE = "ttl.sh/ampjee-cs406-app-${env.BUILD_NUMBER}:2h"
     }
@@ -42,22 +39,6 @@ pipeline {
                 }
             }
         }
-        // stage('Deploy to docker VM') {
-        //     steps {
-        //         withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
-        //                                            keyFileVariable: 'SSH_KEY',
-        //                                            usernameVariable: 'SSH_USER')]) {
-        //             sh '''
-        //                 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-        //                     -i "$SSH_KEY" "$SSH_USER@docker" "
-        //                   set -e
-        //                   docker pull $IMAGE
-        //                   docker rm -f cs406-app myapp 2>/dev/null || true
-        //                   docker run -d --name cs406-app --restart unless-stopped -p 4444:4444 $IMAGE
-        //                 "
-        //             '''
-        //         }
-        //     }
         stage('Deploy to Kubernetes') {
             steps {
                 withKubeConfig([credentialsId: 'k8s-token', serverUrl: 'https://kubernetes:6443']) {
