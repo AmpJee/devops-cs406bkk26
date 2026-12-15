@@ -48,7 +48,7 @@ pipeline {
                           chmod +x kubectl
                           export PATH=$PWD:$PATH
                         fi
-                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/pod.yaml > pod-rendered.yaml
+                        sed "s|image-placeholder|$IMAGE|" k8s/pod.yaml > pod-rendered.yaml
                         kubectl delete pod myapp --ignore-not-found
                         kubectl apply -f pod-rendered.yaml
                         kubectl wait --for=condition=Ready pod/myapp --timeout=120s
