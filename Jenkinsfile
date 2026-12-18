@@ -7,7 +7,7 @@ pipeline {
         pollSCM('H/2 * * * *')
     }
     environment {
-        EC2_HOST = 'PASTE_YOUR_EC2_PUBLIC_IP'   // e.g. 13.250.12.34
+        EC2_HOST = '16.176.178.48'
         APP      = 'myapp'
     }
     stages {
