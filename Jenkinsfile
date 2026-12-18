@@ -6,11 +6,9 @@ pipeline {
     triggers {
         pollSCM('H/2 * * * *')
     }
-    // environment {
-    //     IMAGE = "docker.io/ampjee/cs406-app:${env.BUILD_NUMBER}"
-    // }
     environment {
-        IMAGE = "ttl.sh/ampjee-cs406-app-${env.BUILD_NUMBER}:2h"
+        EC2_HOST = 'PASTE_YOUR_EC2_PUBLIC_IP'   // e.g. 13.250.12.34
+        APP      = 'myapp'
     }
     stages {
         stage('Checkout') {
@@ -23,59 +21,39 @@ pipeline {
                 sh 'go test ./...'
             }
         }
-        stage('Docker Build') {
+        stage('Build') {
             steps {
-                sh 'docker build -t "$IMAGE" .'
+                // static x86_64 Linux binary, runs on Ubuntu or Amazon Linux
+                sh 'CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$APP" .'
             }
         }
-        stage('Docker Push') {
+        stage('Deploy to EC2') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub',
-                                                  usernameVariable: 'HUB_USER',
-                                                  passwordVariable: 'HUB_TOKEN')]) {
+                withCredentials([sshUserPrivateKey(credentialsId: 'ec2-ssh',
+                                                   keyFileVariable: 'SSH_KEY',
+                                                   usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        docker push "$IMAGE"
-                        docker logout
+                        OPTS="-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -i $SSH_KEY"
+                        scp $OPTS "$APP" "$APP.service" "$SSH_USER@$EC2_HOST:/tmp/"
+                        ssh $OPTS "$SSH_USER@$EC2_HOST" "
+                          set -e
+                          id -u $APP >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /bin/false $APP
+                          sudo install -m 755 /tmp/$APP /usr/local/bin/$APP
+                          sudo install -m 644 /tmp/$APP.service /etc/systemd/system/$APP.service
+                          sudo systemctl daemon-reload
+                          sudo systemctl enable $APP
+                          sudo systemctl restart $APP
+                          sleep 2
+                          systemctl is-active $APP
+                        "
                     '''
                 }
             }
         }
-        // stage('Deploy to docker VM') {
-        //     steps {
-        //         withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
-        //                                            keyFileVariable: 'SSH_KEY',
-        //                                            usernameVariable: 'SSH_USER')]) {
-        //             sh '''
-        //                 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-        //                     -i "$SSH_KEY" "$SSH_USER@docker" "
-        //                   set -e
-        //                   docker pull $IMAGE
-        //                   docker rm -f cs406-app myapp 2>/dev/null || true
-        //                   docker run -d --name cs406-app --restart unless-stopped -p 4444:4444 $IMAGE
-        //                 "
-        //             '''
-        //         }
-        //     }
-        stage('Deploy to Kubernetes') {
+        stage('Verify') {
             steps {
-                withKubeConfig([credentialsId: 'k8s-token', serverUrl: 'https://kubernetes:6443']) {
-                    sh '''
-                        if ! command -v kubectl >/dev/null; then
-                          curl -sLO "https://dl.k8s.io/release/$(curl -sL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-                          chmod +x kubectl
-                          export PATH=$PWD:$PATH
-                        fi
-                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/pod.yaml > pod-rendered.yaml
-                        kubectl delete pod myapp --ignore-not-found
-                        kubectl apply -f pod-rendered.yaml
-                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
-                        kubectl get pod myapp -o wide
-                    '''
-                }
+                sh 'curl -fsS --max-time 10 "http://$EC2_HOST:4444/"'
             }
-        }
         }
     }
 }
